@@ -280,6 +280,134 @@ class JamfScopeAdjusterBase(JamfUploaderBase):
 
         return ET.tostring(root, encoding="UTF-8", xml_declaration=True).decode()
 
+    # Scope sections covered by merge_from_source.
+    # Each entry is (scoping_type, scopeable_type, source_xpath, name_via_text).
+    # name_via_text=True: the item's name is the element's text content.
+    # name_via_text=False: the item's name is in a <name> child element.
+    # The user_group/limitation row is intentionally absent here; it is added
+    # dynamically in merge_scope_from_source because the XML path differs between
+    # object types (policies use <limit_to_users>, others use <limitations>).
+    _MERGE_SCOPE_SECTIONS = [
+        ("target", "computer_group", "./scope/computer_groups/computer_group", False),
+        (
+            "target",
+            "mobile_device_group",
+            "./scope/mobile_device_groups/mobile_device_group",
+            False,
+        ),
+        ("target", "building", "./scope/buildings/building", False),
+        ("target", "department", "./scope/departments/department", False),
+        (
+            "limitation",
+            "computer_group",
+            "./scope/limitations/computer_groups/computer_group",
+            False,
+        ),
+        (
+            "limitation",
+            "network_segment",
+            "./scope/limitations/network_segments/network_segment",
+            False,
+        ),
+        (
+            "exclusion",
+            "computer_group",
+            "./scope/exclusions/computer_groups/computer_group",
+            False,
+        ),
+        (
+            "exclusion",
+            "mobile_device_group",
+            "./scope/exclusions/mobile_device_groups/mobile_device_group",
+            False,
+        ),
+        (
+            "exclusion",
+            "user_group",
+            "./scope/exclusions/user_groups/user_group",
+            False,
+        ),
+        (
+            "exclusion",
+            "network_segment",
+            "./scope/exclusions/network_segments/network_segment",
+            False,
+        ),
+        ("exclusion", "building", "./scope/exclusions/buildings/building", False),
+        ("exclusion", "department", "./scope/exclusions/departments/department", False),
+    ]
+
+    def merge_scope_from_source(self, raw_object, source_xml, skip_names, object_type):
+        """
+        Copy scope items from source_xml into raw_object, skipping any item whose
+        name is in skip_names and any item already present in raw_object.
+
+        Covers targets (computer_groups, mobile_device_groups, buildings, departments),
+        limitations (computer_groups, network_segments, user_groups), and exclusions
+        (computer_groups, mobile_device_groups, user_groups, network_segments, buildings,
+        departments). Individual computers and mobile devices are not merged.
+
+        Returns the modified raw_object XML string.
+        """
+        if not source_xml or not source_xml.strip():
+            self.output("source_xml is empty — no scope items to merge, skipping.")
+            return raw_object
+
+        try:
+            source_root = ET.fromstring(source_xml)
+        except ET.ParseError as err:
+            raise ProcessorError(f"Failed to parse source_xml: {err}") from err
+
+        source_object_type = source_root.tag
+
+        # Build the full list of sections to iterate, including the object-type-specific
+        # user_group/limitation path.
+        if source_object_type == "policy":
+            user_group_limitation_section = (
+                "limitation",
+                "user_group",
+                "./scope/limit_to_users/user_groups/user_group",
+                True,  # name is element text, not a <name> child
+            )
+        else:
+            user_group_limitation_section = (
+                "limitation",
+                "user_group",
+                "./scope/limitations/user_groups/user_group",
+                False,
+            )
+
+        sections = self._MERGE_SCOPE_SECTIONS + [user_group_limitation_section]
+        skip_names_set = set(skip_names or [])
+
+        for scoping_type, scopeable_type, xpath, name_via_text in sections:
+            for element in source_root.findall(xpath):
+                if name_via_text:
+                    name = element.text
+                else:
+                    name_el = element.find("name")
+                    name = name_el.text if name_el is not None else None
+
+                if not name:
+                    continue
+                if name in skip_names_set:
+                    self.output(
+                        f"  Skipped (in skip list): "
+                        f"{scoping_type}/{scopeable_type} '{name}'"
+                    )
+                    continue
+
+                raw_object = self.add_scope_element(
+                    raw_object,
+                    object_type,
+                    scoping_type,
+                    scopeable_type,
+                    name,
+                    strict_mode=False,  # silently skip duplicates already in target
+                )
+
+        return raw_object
+
     def execute(self):  # pylint: disable=too-many-branches
         """Main function for adjusting the scope of an object"""
         raw_object = self.env.get("raw_object")
@@ -292,6 +420,8 @@ class JamfScopeAdjusterBase(JamfUploaderBase):
         strict_mode = self.to_bool(self.env.get("strict_mode"))
         strip_raw_xml = self.to_bool(self.env.get("strip_raw_xml"))
         skip_if = self.get_and_clear_skip_if()
+        source_xml = self.env.get("source_xml", "")
+        scope_elements_to_skip = self.env.get("scope_elements_to_skip") or []
 
         process_skipped = False
 
@@ -318,7 +448,7 @@ class JamfScopeAdjusterBase(JamfUploaderBase):
             except Exception as e:
                 raise ProcessorError(f"Error reading template file: {e}") from e
 
-        if not strict_mode:
+        if scoping_operation != "merge_from_source" and not strict_mode:
             self.output("WARNING: Strict mode disabled!")
 
         if raw_object.strip().startswith("<"):
@@ -348,6 +478,18 @@ class JamfScopeAdjusterBase(JamfUploaderBase):
                     scopeable_type,
                     scopeable_name,
                     strict_mode,
+                )
+            elif scoping_operation == "merge_from_source":
+                raw_object = self.merge_scope_from_source(
+                    raw_object,
+                    source_xml,
+                    scope_elements_to_skip,
+                    object_type,
+                )
+            else:
+                raise ProcessorError(
+                    f"Unsupported scoping_operation '{scoping_operation}'. "
+                    "Use 'add', 'remove', or 'merge_from_source'."
                 )
         else:
             raise ProcessorError("Unsupported data format. Use XML.")

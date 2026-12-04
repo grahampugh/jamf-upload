@@ -39,8 +39,8 @@ class JamfScopeAdjuster(JamfScopeAdjusterBase):
     """Processor to adjust the scope of a Jamf object"""
 
     description = (
-        "AutoPkg processor that adds or removes a scopeable object as a target, "
-        "limitation or exclusion to or from a Jamf API object."
+        "AutoPkg processor that adds, removes, or merges scopeable objects as targets, "
+        "limitations or exclusions to or from a Jamf API object."
     )
 
     input_variables = {
@@ -57,22 +57,49 @@ class JamfScopeAdjuster(JamfScopeAdjusterBase):
         },
         "scoping_operation": {
             "required": True,
-            "description": "Specify 'add' or 'remove'.",
+            "description": "Specify 'add', 'remove', or 'merge_from_source'.",
         },
         "scoping_type": {
-            "required": True,
-            "description": "Type of scope. Specify 'target', 'limitation' or 'exclusion'.",
+            "required": False,
+            "description": (
+                "Type of scope. Specify 'target', 'limitation' or 'exclusion'. "
+                "Not required when scoping_operation is 'merge_from_source'."
+            ),
         },
         "scopeable_type": {
-            "required": True,
+            "required": False,
             "description": (
                 "Type of scopeable object. Specify 'user_group', 'computer_group' "
-                "'mobile_device_group', 'network_segment', 'building', 'department'."
+                "'mobile_device_group', 'network_segment', 'building', 'department'. "
+                "Not required when scoping_operation is 'merge_from_source'."
             ),
         },
         "scopeable_name": {
-            "required": True,
-            "description": "Name of scopeable object.",
+            "required": False,
+            "description": (
+                "Name of scopeable object. "
+                "Not required when scoping_operation is 'merge_from_source'."
+            ),
+        },
+        "source_xml": {
+            "required": False,
+            "description": (
+                "Raw XML string of the source object to copy scope items from. "
+                "Only used when scoping_operation is 'merge_from_source'. "
+                "Typically the raw_object saved from an earlier JamfObjectReader call "
+                "via VariableSetter. If empty or absent, the merge is a no-op."
+            ),
+            "default": "",
+        },
+        "scope_elements_to_skip": {
+            "required": False,
+            "description": (
+                "List of scopeable object names to exclude from the merge. "
+                "Only used when scoping_operation is 'merge_from_source'. "
+                "Use this to prevent template-defined items or version-specific groups "
+                "in the source from being copied to the target."
+            ),
+            "default": [],
         },
         "strict_mode": {
             "required": False,
