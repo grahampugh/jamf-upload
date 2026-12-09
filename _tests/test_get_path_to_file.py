@@ -102,6 +102,20 @@ def test_existing_steps_take_precedence():
         assert got == expected, got
 
 
+def test_unrelated_repos_not_searched():
+    with tempfile.TemporaryDirectory() as tmp:
+        a, b = _setup(tmp)
+        unrelated = os.path.join(tmp, "unrelated")
+        _touch(os.path.join(unrelated, "t.xml"))
+        env = _env(a, b, True)
+        env["RECIPE_SEARCH_DIRS"] = [b, a, unrelated]
+        try:
+            _Obj(env).get_path_to_file("t.xml")
+        except ProcessorError:
+            return
+        raise AssertionError("file in an unrelated repo must not be found")
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
