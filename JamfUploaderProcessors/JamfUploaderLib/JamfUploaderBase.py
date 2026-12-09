@@ -2051,14 +2051,6 @@ class JamfUploaderBase(Processor):
             matched_filepath = ""
             for d in self.env["RECIPE_SEARCH_DIRS"]:
                 search_dir_path = Path(os.path.expanduser(d))
-                self.output(
-                    f"Recipe directory: {recipe_dir_path}",
-                    verbose_level=3,
-                )
-                self.output(
-                    f"Looking for {filename} in {search_dir_path}",
-                    verbose_level=3,
-                )
                 if (
                     search_dir_path == recipe_dir_path
                     or search_dir_path.parent == recipe_dir_path.parent
@@ -2066,6 +2058,14 @@ class JamfUploaderBase(Processor):
                     or search_dir_path in recipe_dir_path.parent.parents
                 ):
                     # matching search dir, look for file in here
+                    self.output(
+                        f"Recipe directory: {recipe_dir_path}",
+                        verbose_level=3,
+                    )
+                    self.output(
+                        f"Looking for {filename} in {search_dir_path}",
+                        verbose_level=3,
+                    )
                     self.output(f"Matching dir: {search_dir_path}", verbose_level=3)
                     for path in Path(os.path.expanduser(d)).rglob(filename):
                         matched_filepath = str(path)
@@ -2123,7 +2123,8 @@ class JamfUploaderBase(Processor):
     def _get_repo_search_order(self, recipe_dir_path):
         """Return recipe search dirs (repos) ordered nearest first: the repo
         containing the recipe, then the repo of each parent recipe in chain order
-        (child to grandparent). Deeper repos win ties. Remaining search dirs follow."""
+        (child to grandparent). Deeper repos win ties. Repos that do not contain the
+        recipe or one of its parents are never searched."""
         search_dirs = [
             Path(os.path.expanduser(d))
             for d in (self.env.get("RECIPE_SEARCH_DIRS") or [])
@@ -2141,9 +2142,6 @@ class JamfUploaderBase(Processor):
             for d in sorted(containing, key=lambda p: len(p.parts), reverse=True):
                 if d not in ordered:
                     ordered.append(d)
-        for d in search_dirs:
-            if d not in ordered:
-                ordered.append(d)
         return ordered
 
     def paginated_get(
