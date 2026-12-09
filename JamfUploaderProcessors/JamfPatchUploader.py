@@ -101,6 +101,13 @@ class JamfPatchUploader(JamfPatchUploaderBase):
             "Required for Platform API authentication.",
             "default": "",
         },
+        "find_assets_in_parent_repos": {
+            "required": False,
+            "description": "If True, search the whole recipe repo hierarchy (the repos of "
+            "parent recipes, nearest first) for templates and other assets, "
+            "in addition to the default search locations.",
+            "default": False,
+        },
         "dry_run": {
             "required": False,
             "description": "If True, perform read-only checks and report what would change "
