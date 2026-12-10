@@ -43,6 +43,13 @@ class JamfExtensionAttributePopupChoiceAdjuster(
     description = "AutoPkg processor that adds or removes pop-up choices from a Jamf Extension Attribute."
 
     input_variables = {
+        "find_assets_in_parent_repos": {
+            "required": False,
+            "description": "If True, search the whole recipe repo hierarchy (the repos of "
+            "parent recipes, nearest first) for templates and other assets, "
+            "in addition to the default search locations.",
+            "default": False,
+        },
         "object_template": {
             "required": False,
             "description": "Full path of the object file to modify.",

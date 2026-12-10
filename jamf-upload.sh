@@ -72,6 +72,10 @@ Arguments:
                             The directory containing the AutoPkg recipes
     --dry-run               Run the processor in dry run mode. No changes will be made to the Jamf Pro server. 
                             Works with all processors.
+    --find-assets-in-parent-repos
+                            Also search the recipe repo hierarchy (parent recipes' repos, nearest first)
+                            for templates and other assets. Only effective when RECIPE_SEARCH_DIRS and
+                            PARENT_RECIPES are available (i.e. when run via AutoPkg).
 
 UPLOAD OPTIONS
 
@@ -567,6 +571,7 @@ flag_takes_value() {
         --jira-url|--jira-user*|--jira-issue-type) return 0 ;;
         --pkg-category|--policy-category|--key) return 0 ;;
         --skip-if) return 0 ;;
+        --find-assets-in-parent-repos) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -816,6 +821,11 @@ while test $# -gt 0; do
         shift
         if plutil -replace skip_if -string "$1" "$temp_processor_plist"; then
             echo "   [jamf-upload] Wrote skip_if='$1' into $temp_processor_plist"
+        fi
+        ;;
+    --find-assets-in-parent-repos)
+        if plutil -replace find_assets_in_parent_repos -string "True" "$temp_processor_plist"; then
+            echo "   [jamf-upload] Wrote find_assets_in_parent_repos='True' into $temp_processor_plist"
         fi
         ;;
     --dry-run)

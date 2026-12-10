@@ -2,6 +2,10 @@
 
 The dates here represent when the features were added to the processors in the `jamf-upload` repo.
 
+## 2026-11-26
+
+* Added `find_assets_in_parent_repos` option to all processors that look up templates or other assets via `get_path_to_file` (#428). When set to `True`, the search is extended to the whole recipe repo hierarchy (the repo of the recipe, then the repos of each parent recipe, nearest first), after the existing search locations. This allows a child recipe that is not an override to use assets held in a parent recipe's repo. Also available in `jamf-upload.sh` as `--find-assets-in-parent-repos`.
+
 ## 2026-11-24
 
 * (#405) Fixed `JamfSoftwareRestrictionUploader` failing with `'bool' object has no attribute 'replace'` when `match_exact_process_name`, `kill_process` or `delete_executable` is true. `substitute_limited_assignable_keys` in `JamfUploaderBase` now writes booleans as lowercase `true` or `false` and only XML-escapes string values. `display_message` is no longer converted to a boolean.
