@@ -6,6 +6,10 @@ The dates here represent when the features were added to the processors in the `
 
 * Added `find_assets_in_parent_repos` option to all processors that look up templates or other assets via `get_path_to_file` (#428). When set to `True`, the search is extended to the whole recipe repo hierarchy (the repo of the recipe, then the repos of each parent recipe, nearest first), after the existing search locations. This allows a child recipe that is not an override to use assets held in a parent recipe's repo. Also available in `jamf-upload.sh` as `--find-assets-in-parent-repos`.
 
+## 2026-11-24
+
+* (#405) Fixed `JamfSoftwareRestrictionUploader` failing with `'bool' object has no attribute 'replace'` when `match_exact_process_name`, `kill_process` or `delete_executable` is true. `substitute_limited_assignable_keys` in `JamfUploaderBase` now writes booleans as lowercase `true` or `false` and only XML-escapes string values. `display_message` is no longer converted to a boolean.
+
 ## 2026-08-19
 
 * Added `JamfDirectoryServiceGroupEncoder`, which resolves a Directory Service (LDAP/IdP) group name to the base64-encoded `{uuid,serverId}` value required by *directory service group* criteria in smart groups and advanced searches (Jamf Pro 11.29 and later). The encoded value is returned as an output variable for substitution into a template uploaded by `JamfComputerGroupUploader`, `JamfMobileDeviceGroupUploader` or `JamfObjectUploader`.
