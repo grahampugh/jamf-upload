@@ -538,6 +538,31 @@ class JamfPackageUploaderBase(JamfUploaderBase):
             return json.loads(json.dumps(r.output))
         return {}
 
+    def get_cdp_file_status(self, api_url, pkg_name, token, platform_level_id=""):
+        """Look up a package's entry in the Cloud Distribution Point file inventory.
+
+        Returns the entry dict (with 'status', e.g. READY) or an empty dict if not found.
+        Used when Jamf Pro does not return a hash for a package in a timely manner.
+        """
+        endpoint = self.api_endpoints(
+            "cloud_distribution_point", platform_level_id=platform_level_id
+        )
+        try:
+            files = self.paginated_get(
+                api_type="jpapi",
+                url=f"{api_url}/{endpoint}/files",
+                token=token,
+                object_type="cloud_distribution_point",
+                namekey="fileName",
+                domain=api_url,
+            )
+        except ProcessorError:
+            return {}
+        for entry in files if isinstance(files, list) else []:
+            if entry.get("fileName") == pkg_name:
+                return entry
+        return {}
+
     def get_pkg_server_hashes(self, record):
         """Extract the hash fields we verify against from a package record"""
         return {
@@ -651,8 +676,23 @@ class JamfPackageUploaderBase(JamfUploaderBase):
                 ):
                     if size_matched_at is None:
                         size_matched_at = elapsed
-                    if elapsed - size_matched_at >= self.SIZE_FALLBACK_GRACE:
-                        same_size = str(previous_size or "") == str(local_size)
+                    same_size = str(previous_size or "") == str(local_size)
+                    # The CDP file inventory status is authoritative: READY means the
+                    # package is available, so no need to wait for a hash (or the grace
+                    # period). Not trusted alone for a same-size replace, as a stale
+                    # READY from the previous file cannot be told apart.
+                    cdp_ready = False
+                    if not same_size:
+                        cdp_file = self.get_cdp_file_status(
+                            api_url, pkg_name, token, platform_level_id
+                        )
+                        cdp_ready = (cdp_file.get("status") or "") == "READY"
+                        self.output(
+                            f"Package '{pkg_name}' Cloud DP file status: "
+                            f"{cdp_file.get('status') or '(none)'}",
+                            verbose_level=2,
+                        )
+                    if cdp_ready or elapsed - size_matched_at >= self.SIZE_FALLBACK_GRACE:
                         reason = (
                             "was replaced by a file of identical size, so the replace "
                             "cannot be confirmed by size, and Jamf Pro computed no new hash"
