@@ -34,6 +34,10 @@ class _Obj:
     EMPTY_FILE_HASHES = PBase.EMPTY_FILE_HASHES
     SIZE_FALLBACK_GRACE = 2
     last_record_status = None
+    cdp_status = ""
+
+    def get_cdp_file_status(self, api_url, pkg_name, token, platform_level_id=""):
+        return {"status": self.cdp_status} if self.cdp_status else {}
 
     def __init__(self, records):
         self._records = list(records)
@@ -150,6 +154,26 @@ for label, records, expected, prev_size, local_size in [
         tests.append(None)
         print(f"[{'PASS' if ok else 'FAIL'}] identical-size warning text")
         passed += ok
+
+# Cloud DP file inventory status=READY accepts immediately, without the size grace period
+for label, cdp_status, prev_size, expected in [
+    ("cdp READY: accepted without waiting for grace", "READY", None, True),
+    ("cdp not READY: falls back to grace period", "", None, True),
+    ("cdp READY ignored for same-size replace until grace", "READY", str(SIZE), True),
+]:
+    obj = _Obj([{"cloudTransferStatus": "READY", "size": str(SIZE)}])
+    obj.cdp_status = cdp_status
+    obj.SIZE_FALLBACK_GRACE = 100  # grace can't elapse within the timeout
+    result = obj.poll_pkg_hash(
+        api_url="u", pkg_id="1", pkg_name="Test.pkg", local_hashes=LOCAL,
+        previous_hashes={}, token="t", poll_interval=1, poll_timeout=6,
+        local_size=SIZE, previous_size=prev_size,
+    )
+    exp = expected if cdp_status == "READY" and prev_size is None else False
+    ok = result == exp
+    tests.append(None)
+    print(f"[{'PASS' if ok else 'FAIL'}] {label}")
+    passed += ok
 
 # a 401 on the package record request forces a new token
 class _Obj401(_Obj):
